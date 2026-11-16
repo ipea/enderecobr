@@ -119,3 +119,56 @@ consumiu 95 s no `Rprof` e simulou uma regressão de 117 s → 136 s que não ex
 Conferir com `grep LIBDIR src/Makevars.win`. Para comparar versões: instalar a nova
 em release numa lib temporária (`R CMD INSTALL --library=/tmp/lib .`) e usar
 `library(enderecobr, lib.loc = ...)`, deixando o pacote instalado do usuário intacto.
+
+[LEARN:enderecobr] (2026-11-12) **O tamanho do `vendor.tar.xz` vem das
+dependências NÃO opcionais do `enderecobr_rs`, não dos opcionais.** Diagnóstico
+errado (e corrigido pelo Gabriel): eu concluí que "todo pacote do `Cargo.lock`
+precisa estar no vendor, inclusive opcional com feature desligada". Vale para o
+que está no lock, mas opcional desligado **não entra no lock**: o
+`Cargo.lock` do wrapper tem 206 pacotes e **zero** `polars`/`clap`, que são
+opcionais (`default = []`) e nunca foram vendorizados. O que entra é a árvore
+completa — inclusive de alvos que nem compilamos, como `js-sys` (wasm) — de toda
+dependência **não opcional**. Culpado real: `reqwest` era não opcional em
+0.6.1 → `rustls` → `aws-lc-sys` (69 MB de fonte), levando o vendor a **23 MB**.
+Com `reqwest` opcional (`download`) e compilado sem a feature: **53 pacotes /
+4,7 MB**. Podar o vendor à mão não funciona (`no matching package named aws-lc-rs
+... required by rustls`), então a saída é feature gate no manifesto.
+
+[LEARN:enderecobr] (2026-11-12) **`cargo vendor` sem lockfile resolve com todas
+as features; `cargo update` respeita as features ativas.** Foi o que me fez
+errar o diagnóstico acima: num teste com `serde` e `default-features = false`,
+o `cargo vendor` gerou um lock **com** `serde_derive` (opcional, feature
+desligada) e o build offline falhou ao podá-lo — conclusão que não vale para o
+caso real, cujo lock veio do `cargo update`. Ao medir impacto de vendor, gerar o
+lock primeiro (`cargo update`) e só então `cargo vendor`.
+
+[LEARN:enderecobr] (2026-11-12) **O binário `document` grava
+`../R/extendr-wrappers.R` relativo ao diretório de execução, não ao manifesto.**
+Rodar `cargo run --bin document` de dentro de `src/rust/` falha com
+`failed to write ../R/extendr-wrappers.R: No such file or directory` (ele
+resolve para `src/R/`). Certo → rodar de `src/`, como o Makevars faz:
+`cargo run --bin document --manifest-path=./rust/Cargo.toml --target-dir ./rust/target`.
+
+[LEARN:enderecobr] (2026-11-12) **`///` em `src/rust/src/lib.rs` vira roxygen em
+`R/extendr-wrappers.R`.** O gerador de wrappers copia os comentários de
+documentação como bloco `#'`, e aí `devtools::document()` cria um `.Rd` (e um
+alvo de `R CMD check`) por função interna `*_rs`. Errado → documentar o binding
+em Rust com `///`. Certo → usar `//`: a documentação de usuário fica só no
+roxygen dos arquivos `R/`, como no resto do pacote.
+
+[LEARN:enderecobr] (2026-11-16) **Build passou a falhar no `windows-11-arm` sem
+nenhuma mudança de Rust — a imagem do runner mudou.** O job morria no link do
+`enderecobr.dll` com `undefined symbol: WaitOnAddress` / `WakeByAddressAll` /
+`WakeByAddressSingle`; o diff entre o commit que passou e o que falhou só tocava
+`R/`, `man/` e testes. A causa: a imagem `windows-11-vs2026-arm64` foi de
+`20261101.203` para `20261112.217` e trouxe rustc 1.100.0, cujo std no
+`aarch64-pc-windows-gnullvm` usa a sincronização baseada em futex. O próprio
+cargo diz o que falta: `RUSTFLAGS="--print=native-static-libs" cargo build --lib`
+imprime `-lR -lbcrypt -ladvapi32 -lkernel32 -lntdll -luserenv -lws2_32
+-ldbghelp -lsynchronization`, e a lista fixa em `src/Makevars.win.in` não tinha
+os dois últimos (no mingw-w64 `WaitOnAddress` só existe em
+`libsynchronization.a`, que é `api-ms-win-core-synch-l1-2-0`). Errado → caçar
+problema no crate ou na versão do `enderecobr_rs`. Certo → comparar a linha
+`Image:`/`Included Software` dos dois logs antes de tudo, e completar o link via
+`@EXTRA_WIN_LIBS@` (`-ldbghelp -lsynchronization` só nos triples `gnullvm`, para
+não reamarrar `Sleep` ao api-set no `*-pc-windows-gnu`, que linka sem isso).
