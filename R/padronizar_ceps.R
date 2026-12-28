@@ -34,7 +34,7 @@ padronizar_ceps <- function(ceps) {
   if (is.numeric(ceps)) {
     ceps_padrao <- padronizar_ceps_numericos_rs(as.integer(ceps))
   } else {
-    ceps_padrao <- padronizar_ceps_rs(ceps)
+    ceps_padrao <- padronizar_ceps_rs(garante_utf8(ceps, "cep"))
     checa_se_letra_presente(ceps_padrao)
   }
 

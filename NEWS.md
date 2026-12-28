@@ -6,6 +6,25 @@
 bases  de dados grandes (acima de 1 milhão). Performance ganha por fazer 
 dedup  ainda dentro do R nos campos de estado, municipio e numero.
 
+## Correção de bugs
+
+- Corrigido bug na `padronizar_bairros()` em que textos com acentos em Latin-1,
+  mesmo lidos corretamente (por exemplo, com `fread(encoding = "Latin-1")`),
+  derrubavam a sessão do R. Relacionado ao [issue
+  #66](https://github.com/ipea/enderecobr/issues/66).
+- Textos que não estão em UTF-8, como os de um arquivo em Latin-1 lido como se
+  fosse UTF-8, agora geram um erro que indica o campo, as linhas e como corrigir
+  os dados. Antes, conforme o texto, eles derrubavam a sessão do R ou resultavam
+  em `NA` ou em valores errados, sem nenhum aviso. Em alguns casos, como o de um
+  `"nº 10"` lido com o encoding errado, o resultado saía certo mesmo assim; agora
+  esses casos também geram o erro.
+- Em sessões do R sem idioma definido (`LC_ALL=C`), textos com acentos em UTF-8
+  agora são padronizados corretamente em todos os campos.
+- Em versões do R anteriores à 4.2 no Windows, textos em UTF-8 sem marca de
+  encoding passam a ser lidos pela `padronizar_bairros()` no encoding da sessão,
+  como já acontecia na maioria dos campos. Para evitar acentos trocados, informe
+  o encoding ao ler o arquivo.
+
 # enderecobr 0.6.1
 
 ## Notas

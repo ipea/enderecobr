@@ -49,7 +49,7 @@ padronizar_estados <- function(estados, formato = "por_extenso") {
   dedup <- indices_de_unicos(estados)
 
   padronizar_estados_rs(
-    enc2utf8(as.character(dedup$unicos)),
+    garante_utf8(as.character(dedup$unicos), "estado", dedup$indices),
     formato = formato
   )[dedup$indices]
 }

@@ -29,5 +29,5 @@
 padronizar_bairros <- function(bairros) {
   checkmate::assert_character(bairros)
 
-  padronizar_bairros_rs(bairros)
+  padronizar_bairros_rs(garante_utf8(bairros, "bairro"))
 }
