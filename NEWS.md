@@ -24,6 +24,9 @@ dedup  ainda dentro do R nos campos de estado, municipio e numero.
   encoding passam a ser lidos pela `padronizar_bairros()` no encoding da sessão,
   como já acontecia na maioria dos campos. Para evitar acentos trocados, informe
   o encoding ao ler o arquivo.
+- Corrigida falha na instalação a partir do código-fonte no Windows com o Rust
+  1.100 ou mais recente, que parava com o erro `undefined reference to
+  'WaitOnAddress'`.
 
 # enderecobr 0.6.1
 
