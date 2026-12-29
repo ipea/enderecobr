@@ -119,3 +119,13 @@ consumiu 95 s no `Rprof` e simulou uma regressão de 117 s → 136 s que não ex
 Conferir com `grep LIBDIR src/Makevars.win`. Para comparar versões: instalar a nova
 em release numa lib temporária (`R CMD INSTALL --library=/tmp/lib .`) e usar
 `library(enderecobr, lib.loc = ...)`, deixando o pacote instalado do usuário intacto.
+
+[LEARN:enderecobr] (2026-12-28) **Todo texto do usuário passa por
+`garante_utf8()` (`R/encoding.R`) antes de um `*_rs()`; `enc2utf8()` sozinha não
+basta.** O Rust supõe UTF-8: byte inválido derruba o R (exit 139), vira `NA` ou
+perde letras. Ordem certa: `enc2utf8()` e **depois** `validUTF8()`. Checar os bytes
+primeiro parece equivalente, mas estraga Latin-1 correto: maiúscula acentuada +
+espaço inseparável, `º` ou `ª` também é UTF-8 válido (`SUMARÉ\u00a0` virava `NA`).
+Com `LC_ALL=C`, `enc2utf8()` estraga UTF-8 sem marca (`José` → `JOSC)`), daí o ramo
+próprio. Texto inválido gera **erro**, não conversão automática (decisão do
+Rafael): supor Latin-1 erra em CP850 e em UTF-8 truncado, sem deixar rastro.

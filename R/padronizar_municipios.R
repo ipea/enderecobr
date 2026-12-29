@@ -47,6 +47,6 @@ padronizar_municipios <- function(municipios) {
   dedup <- indices_de_unicos(municipios)
 
   padronizar_municipios_rs(
-    enc2utf8(as.character(dedup$unicos))
+    garante_utf8(as.character(dedup$unicos), "municipio", dedup$indices)
   )[dedup$indices]
 }
