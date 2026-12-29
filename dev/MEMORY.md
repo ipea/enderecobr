@@ -137,3 +137,18 @@ em release numa lib temporária (`R CMD INSTALL --library=/tmp/lib .`) e
 usar
 [`library(enderecobr, lib.loc = ...)`](https://rdrr.io/r/base/library.html),
 deixando o pacote instalado do usuário intacto.
+
+\[LEARN:enderecobr\] (2026-12-28) **Todo texto do usuário passa por
+`garante_utf8()` (`R/encoding.R`) antes de um `*_rs()`;
+[`enc2utf8()`](https://rdrr.io/r/base/Encoding.html) sozinha não
+basta.** O Rust supõe UTF-8: byte inválido derruba o R (exit 139), vira
+`NA` ou perde letras. Ordem certa:
+[`enc2utf8()`](https://rdrr.io/r/base/Encoding.html) e **depois**
+[`validUTF8()`](https://rdrr.io/r/base/validUTF8.html). Checar os bytes
+primeiro parece equivalente, mas estraga Latin-1 correto: maiúscula
+acentuada + espaço inseparável, `º` ou `ª` também é UTF-8 válido
+(`SUMARÉ\u00a0` virava `NA`). Com `LC_ALL=C`,
+[`enc2utf8()`](https://rdrr.io/r/base/Encoding.html) estraga UTF-8 sem
+marca (`José` → `JOSC)`), daí o ramo próprio. Texto inválido gera
+**erro**, não conversão automática (decisão do Rafael): supor Latin-1
+erra em CP850 e em UTF-8 truncado, sem deixar rastro.
